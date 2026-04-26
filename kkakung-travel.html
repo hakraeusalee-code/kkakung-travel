@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>까꿍 트래블 🐣</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Black+Han+Sans&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg: #0f1923;
+      --surface: #162030;
+      --card: #1c2b3a;
+      --border: #243447;
+      --accent: #f0c040;
+      --accent2: #ff6b6b;
+      --green: #4ecdc4;
+      --text: #e8f0f7;
+      --muted: #5a7a99;
+      --shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Gowun Dodum', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    #header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 1000;
+    }
+
+    #header h1 {
+      font-family: 'Black Han Sans', sans-serif;
+      font-size: 20px;
+      color: var(--accent);
+      letter-spacing: 1px;
+    }
+
+    #header h1 span { color: var(--text); font-size: 14px; font-family: 'Gowun Dodum', sans-serif; margin-left: 6px; }
+
+    .header-stats {
+      display: flex;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .stat { text-align: center; }
+    .stat strong { display: block; color: var(--accent); font-size: 16px; font-family: 'Black Han Sans', sans-serif; }
+
+    /* ── Map ── */
+    #map {
+      flex: 1;
+      z-index: 1;
+    }
+
+    /* Leaflet tile dark filter */
+    .leaflet-tile {
+      filter: brightness(0.6) saturate(0.7) hue-rotate(200deg);
+    }
+
+    /* ── FAB 버튼 ── */
+    #fab {
+      position: fixed;
+      bottom: 100px;
+      right: 20px;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #0f1923;
+      border: none;
+      font-size: 28px;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(240,192,64,0.5);
+      z-index: 999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s, box-shadow 0.2s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #fab:active { transform: scale(0.92); box-shadow: 0 2px 10px rgba(240,192,64,0.3); }
+
+    #fab-label {
+      position: fixed;
+      bottom: 166px;
+      right: 16px;
+      background: var(--card);
+      color: var(--accent);
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      z-index: 999;
+      white-space: nowrap;
+    }
+
+    /* ── 위치 버튼 ── */
+    #locate-btn {
+      position: fixed;
+      bottom: 100px;
+      left: 20px;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--green);
+      font-size: 22px;
+      cursor: pointer;
+      z-index: 999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow);
+      transition: transform 0.2s;
+    }
+    #locate-btn:active { transform: scale(0.9); }
+
+    /* ── Bottom Nav ── */
+    #bottom-nav {
+      display: flex;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 1000;
+    }
+
+    .nav-btn {
+      flex: 1;
+      padding: 10px 0 8px;
+      border: none;
+      background: none;
+      color: var(--muted);
+      font-family: 'Gowun Dodum', sans-serif;
+      font-size: 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: color 0.2s;
+    }
+
+    .nav-btn .icon { font-size: 22px; }
+    .nav-btn.active { color: var(--accent); }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 2000;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+      animation: fadeIn 0.2s ease;
+    }
+
+    .modal-overlay.hidden { display: none; }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+    .modal {
+      background: var(--card);
+      border-radius: 20px 20px 0 0;
+      border-top: 1px solid var(--border);
+      padding: 20px;
+      width: 100%;
+      max-width: 500px;
+      animation: slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);
+      max-height: 85dvh;
+      overflow-y: auto;
+    }
+
+    .modal-handle {
+      width: 40px;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      margin: 0 auto 16px;
+    }
+
+    .modal h2 {
+      font-family: 'Black Han Sans', sans-serif;
+      font-size: 18px;
+      color: var(--accent);
+      margin-bottom: 16px;
+    }
+
+    .location-info {
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .location-info strong { color: var(--text); display: block; font-size: 15px; margin-bottom: 4px; }
+
+    .form-group { margin-bottom: 14px; }
+
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .form-group input,
+    .form-group textarea,
+    .form-group select {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-family: 'Gowun Dodum', sans-serif;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .form-group input:focus,
+    .form-group textarea:focus,
+    .form-group select:focus {
+      border-color: var(--accent);
+    }
+
+    .form-group textarea { resize: none; height: 80px; }
+
+    /* 기분 선택 */
+    .mood-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .mood-btn {
+      aspect-ratio: 1;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      font-size: 22px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+    }
+
+    .mood-btn.selected {
+      border-color: var(--accent);
+      background: rgba(240,192,64,0.15);
+      transform: scale(1.08);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      font-family: 'Gowun Dodum', sans-serif;
+      font-size: 15px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0f1923;
+      font-weight: bold;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    /* ── 기록 목록 패널 ── */
+    #list-panel {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 1500;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    #list-panel.open { transform: translateX(0); }
+
+    #list-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    #list-panel-header h2 {
+      font-family: 'Black Han Sans', sans-serif;
+      color: var(--accent);
+      font-size: 18px;
+    }
+
+    #close-list {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 24px;
+      cursor: pointer;
+    }
+
+    #record-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .record-card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+
+    .record-card:active { border-color: var(--accent); }
+
+    .record-mood { font-size: 28px; flex-shrink: 0; }
+
+    .record-body { flex: 1; min-width: 0; }
+
+    .record-place {
+      font-size: 15px;
+      font-weight: bold;
+      color: var(--text);
+      margin-bottom: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .record-date { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+
+    .record-memo {
+      font-size: 12px;
+      color: var(--muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .record-delete {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 18px;
+      cursor: pointer;
+      padding: 4px;
+      flex-shrink: 0;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+    }
+
+    .empty-state .emoji { font-size: 48px; margin-bottom: 12px; }
+    .empty-state p { font-size: 14px; line-height: 1.6; }
+
+    /* ── Leaflet 커스텀 팝업 ── */
+    .leaflet-popup-content-wrapper {
+      background: var(--card) !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px !important;
+      box-shadow: var(--shadow) !important;
+      color: var(--text) !important;
+    }
+
+    .leaflet-popup-tip { background: var(--card) !important; }
+
+    .popup-content { padding: 2px; }
+    .popup-place { font-size: 14px; font-weight: bold; color: var(--accent); margin-bottom: 4px; }
+    .popup-date { font-size: 11px; color: var(--muted); }
+    .popup-memo { font-size: 12px; color: var(--text); margin-top: 6px; }
+    .popup-mood { font-size: 20px; }
+
+    /* ── 토스트 ── */
+    #toast {
+      position: fixed;
+      bottom: 180px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 18px;
+      border-radius: 20px;
+      font-size: 13px;
+      z-index: 3000;
+      opacity: 0;
+      transition: all 0.3s;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* 커스텀 핀 마커 */
+    .custom-pin {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .pin-bubble {
+      background: var(--card);
+      border: 2px solid var(--accent);
+      border-radius: 50%;
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    }
+
+    .pin-tail {
+      width: 2px;
+      height: 8px;
+      background: var(--accent);
+    }
+
+    /* 내 위치 마커 */
+    .my-location {
+      width: 16px;
+      height: 16px;
+      background: var(--green);
+      border: 3px solid white;
+      border-radius: 50%;
+      box-shadow: 0 0 0 6px rgba(78,205,196,0.2);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 6px rgba(78,205,196,0.2); }
+      50% { box-shadow: 0 0 0 12px rgba(78,205,196,0.05); }
+    }
+
+    /* 반응형 */
+    @media (min-width: 500px) {
+      #fab { bottom: 110px; right: 30px; }
+      #locate-btn { bottom: 110px; left: 30px; }
+      .modal { border-radius: 20px; margin-bottom: 20px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<div id="header">
+  <h1>까꿍 🐣 <span>트래블</span></h1>
+  <div class="header-stats">
+    <div class="stat">
+      <strong id="stat-count">0</strong>
+      방문
+    </div>
+    <div class="stat">
+      <strong id="stat-days">0</strong>
+      일
+    </div>
+  </div>
+</div>
+
+<!-- Map -->
+<div id="map"></div>
+
+<!-- FAB 핀 버튼 -->
+<div id="fab-label">여기 기록하기</div>
+<button id="fab" title="현재 위치에 핀 찍기">📍</button>
+
+<!-- 위치 버튼 -->
+<button id="locate-btn" title="내 위치로 이동">🎯</button>
+
+<!-- Bottom Nav -->
+<div id="bottom-nav">
+  <button class="nav-btn active" id="nav-map">
+    <span class="icon">🗺️</span>
+    지도
+  </button>
+  <button class="nav-btn" id="nav-list">
+    <span class="icon">📋</span>
+    기록
+  </button>
+  <button class="nav-btn" id="nav-stats">
+    <span class="icon">✨</span>
+    통계
+  </button>
+</div>
+
+<!-- 기록 추가 모달 -->
+<div class="modal-overlay hidden" id="add-modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2>📍 이곳을 기록해요</h2>
+
+    <div class="location-info">
+      <strong id="modal-place-name">위치 확인 중...</strong>
+      <span id="modal-coords"></span>
+    </div>
+
+    <div class="form-group">
+      <label>📅 방문 날짜</label>
+      <input type="date" id="input-date" />
+    </div>
+
+    <div class="form-group">
+      <label>😊 지금 기분은?</label>
+      <div class="mood-grid">
+        <button class="mood-btn" data-mood="😍">😍</button>
+        <button class="mood-btn" data-mood="😊">😊</button>
+        <button class="mood-btn" data-mood="😐">😐</button>
+        <button class="mood-btn" data-mood="😴">😴</button>
+        <button class="mood-btn" data-mood="🤩">🤩</button>
+        <button class="mood-btn" data-mood="😋">😋</button>
+        <button class="mood-btn" data-mood="🥰">🥰</button>
+        <button class="mood-btn" data-mood="😎">😎</button>
+        <button class="mood-btn" data-mood="🥳">🥳</button>
+        <button class="mood-btn" data-mood="😢">😢</button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>✏️ 메모 (선택)</label>
+      <textarea id="input-memo" placeholder="이 장소에서의 기억을 남겨보세요..."></textarea>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="btn-skip">스킵</button>
+      <button class="btn btn-primary" id="btn-save">저장 📍</button>
+    </div>
+  </div>
+</div>
+
+<!-- 기록 목록 패널 -->
+<div id="list-panel">
+  <div id="list-panel-header">
+    <h2>📋 내 여행 기록</h2>
+    <button id="close-list">✕</button>
+  </div>
+  <div id="record-list"></div>
+</div>
+
+<!-- 토스트 -->
+<div id="toast"></div>
+
+<!-- 위치 권한 안내 모달 -->
+<div class="modal-overlay hidden" id="permission-guide">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2>📍 위치 권한이 필요해요</h2>
+    <div style="font-size:14px; line-height:1.8; color:var(--text); margin-bottom:16px;">
+      현재 위치를 사용하려면 <strong style="color:var(--accent)">HTTPS 환경</strong>에서 열어야 해요.<br><br>
+      <span style="color:var(--muted); font-size:13px;">
+        📂 로컬 파일(file://)에서는 보안 정책상 위치 접근이 막혀있어요.<br><br>
+        ✅ <strong style="color:var(--green)">해결 방법:</strong><br>
+        1. GitHub Pages에 올려서 열기 (추천)<br>
+        2. Chrome에서 <code style="background:var(--surface);padding:2px 6px;border-radius:4px;">--allow-file-access-from-files</code> 옵션으로 실행<br>
+        3. 아래 "수동 입력"으로 위치 직접 입력
+      </span>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="document.getElementById('permission-guide').classList.add('hidden')">닫기</button>
+      <button class="btn btn-primary" onclick="openManualLocation()">📌 수동 입력</button>
+    </div>
+  </div>
+</div>
+
+<!-- 수동 위치 입력 모달 -->
+<div class="modal-overlay hidden" id="manual-location-modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2>📌 위치 직접 입력</h2>
+    <div class="form-group">
+      <label>위도 (Latitude)</label>
+      <input type="number" id="manual-lat" placeholder="예: 37.5665" step="0.0001" />
+    </div>
+    <div class="form-group">
+      <label>경도 (Longitude)</label>
+      <input type="number" id="manual-lng" placeholder="예: 126.9780" step="0.0001" />
+    </div>
+    <div style="font-size:12px; color:var(--muted); margin-bottom:12px;">
+      💡 구글 맵에서 원하는 위치를 길게 누르면 좌표가 나와요
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="document.getElementById('manual-location-modal').classList.add('hidden')">취소</button>
+      <button class="btn btn-primary" onclick="applyManualLocation()">적용</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── 상태 ──
+let map, myMarker, currentLat, currentLng, selectedMood = '';
+let records = JSON.parse(localStorage.getItem('kkakung_records') || '[]');
+let markers = [];
+
+// ── 지도 초기화 ──
+function initMap() {
+  // Leaflet이 로드됐는지 확인
+  if (typeof L === 'undefined') {
+    setTimeout(initMap, 100);
+    return;
+  }
+
+  map = L.map('map', {
+    center: [36.5, 127.5],
+    zoom: 5,
+    zoomControl: false,
+    attributionControl: false
+  });
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+  }).addTo(map);
+
+  L.control.zoom({ position: 'topright' }).addTo(map);
+  L.control.attribution({ position: 'bottomleft', prefix: '© OSM' }).addTo(map);
+
+  renderMarkers();
+
+  // HTTPS면 자동 위치 탐색, file://이면 안내
+  if (location.protocol === 'file:') {
+    showToast('⚠️ GitHub Pages에 올리면 위치 기능이 활성화돼요');
+    currentLat = 37.5665;
+    currentLng = 126.9780;
+  } else {
+    locateMe();
+  }
+}
+
+// ── 내 위치 ──
+function locateMe() {
+  if (!navigator.geolocation) {
+    showToast('❌ 이 브라우저는 위치 기능을 지원하지 않아요');
+    return;
+  }
+
+  // file:// 프로토콜 감지
+  if (location.protocol === 'file:') {
+    showPermissionGuide();
+    return;
+  }
+
+  showToast('📡 위치를 찾는 중...');
+
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      currentLat = pos.coords.latitude;
+      currentLng = pos.coords.longitude;
+
+      if (myMarker) map.removeLayer(myMarker);
+
+      const myIcon = L.divIcon({
+        html: '<div class="my-location"></div>',
+        className: '',
+        iconSize: [16, 16],
+        iconAnchor: [8, 8]
+      });
+
+      myMarker = L.marker([currentLat, currentLng], { icon: myIcon, zIndexOffset: 1000 }).addTo(map);
+      map.flyTo([currentLat, currentLng], 14, { duration: 1.5 });
+      showToast('🎯 내 위치를 찾았어요!');
+    },
+    err => {
+      console.warn('위치 오류:', err.code, err.message);
+      if (err.code === 1) {
+        showToast('⚠️ 위치 권한을 허용해주세요');
+        showPermissionGuide();
+      } else if (err.code === 2) {
+        showToast('📡 위치 신호가 약해요. 잠시 후 다시 시도해주세요');
+      } else {
+        showToast('⏱️ 위치 확인 시간이 초과됐어요. 다시 시도해주세요');
+      }
+      // 서울 기본값
+      currentLat = 37.5665;
+      currentLng = 126.9780;
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+  );
+}
+
+// ── 위치 권한 안내 ──
+function showPermissionGuide() {
+  const overlay = document.getElementById('permission-guide');
+  overlay.classList.remove('hidden');
+}
+
+// ── 수동 위치 입력 ──
+function openManualLocation() {
+  document.getElementById('permission-guide').classList.add('hidden');
+  document.getElementById('manual-location-modal').classList.remove('hidden');
+}
+
+function applyManualLocation() {
+  const lat = parseFloat(document.getElementById('manual-lat').value);
+  const lng = parseFloat(document.getElementById('manual-lng').value);
+
+  if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    showToast('❌ 올바른 좌표를 입력해주세요');
+    return;
+  }
+
+  currentLat = lat;
+  currentLng = lng;
+
+  if (myMarker) map.removeLayer(myMarker);
+  const myIcon = L.divIcon({
+    html: '<div class="my-location"></div>',
+    className: '',
+    iconSize: [16, 16],
+    iconAnchor: [8, 8]
+  });
+  myMarker = L.marker([currentLat, currentLng], { icon: myIcon, zIndexOffset: 1000 }).addTo(map);
+  map.flyTo([currentLat, currentLng], 14, { duration: 1.5 });
+
+  document.getElementById('manual-location-modal').classList.add('hidden');
+  showToast('📌 위치를 설정했어요!');
+}
+
+
+async function getPlaceName(lat, lng) {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lng=${lng}&format=json&accept-language=ko`,
+      { headers: { 'Accept-Language': 'ko' } }
+    );
+    const data = await res.json();
+    const a = data.address;
+    // 가장 의미있는 장소명 조합
+    const place = a.amenity || a.tourism || a.leisure || a.shop || a.building ||
+                  a.road || a.suburb || a.quarter ||
+                  a.city_district || a.borough;
+    const city = a.city || a.town || a.village || a.county;
+    const country = a.country;
+
+    if (place && city) return `${place}, ${city}`;
+    if (city && country) return `${city}, ${country}`;
+    return data.display_name?.split(',').slice(0,2).join(',') || '알 수 없는 장소';
+  } catch {
+    return `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+  }
+}
+
+// ── FAB 클릭 → 모달 열기 ──
+document.getElementById('fab').addEventListener('click', async () => {
+  if (!currentLat) {
+    showToast('📍 먼저 위치를 확인해주세요');
+    locateMe();
+    return;
+  }
+
+  // 날짜 기본값
+  document.getElementById('input-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('input-memo').value = '';
+  selectedMood = '';
+  document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+
+  // 장소명 가져오기
+  document.getElementById('modal-place-name').textContent = '📡 장소 확인 중...';
+  document.getElementById('modal-coords').textContent = `${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
+  document.getElementById('add-modal').classList.remove('hidden');
+
+  const placeName = await getPlaceName(currentLat, currentLng);
+  document.getElementById('modal-place-name').textContent = placeName;
+});
+
+// ── 기분 선택 ──
+document.querySelectorAll('.mood-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    selectedMood = btn.dataset.mood;
+  });
+});
+
+// ── 저장 ──
+document.getElementById('btn-save').addEventListener('click', async () => {
+  const placeName = document.getElementById('modal-place-name').textContent;
+  const date = document.getElementById('input-date').value;
+  const memo = document.getElementById('input-memo').value.trim();
+
+  const record = {
+    id: Date.now(),
+    lat: currentLat,
+    lng: currentLng,
+    place: placeName,
+    date: date || new Date().toISOString().split('T')[0],
+    mood: selectedMood || '📍',
+    memo: memo,
+    createdAt: new Date().toISOString()
+  };
+
+  records.unshift(record);
+  saveRecords();
+  addMarker(record);
+  document.getElementById('add-modal').classList.add('hidden');
+  updateStats();
+  showToast('✅ 기록했어요!');
+});
+
+// ── 스킵 (위치만 저장) ──
+document.getElementById('btn-skip').addEventListener('click', async () => {
+  const placeName = document.getElementById('modal-place-name').textContent;
+
+  const record = {
+    id: Date.now(),
+    lat: currentLat,
+    lng: currentLng,
+    place: placeName,
+    date: new Date().toISOString().split('T')[0],
+    mood: '📍',
+    memo: '',
+    createdAt: new Date().toISOString()
+  };
+
+  records.unshift(record);
+  saveRecords();
+  addMarker(record);
+  document.getElementById('add-modal').classList.add('hidden');
+  updateStats();
+  showToast('📍 위치를 기록했어요!');
+});
+
+// ── 모달 바깥 클릭 닫기 ──
+document.getElementById('add-modal').addEventListener('click', (e) => {
+  if (e.target === document.getElementById('add-modal')) {
+    document.getElementById('add-modal').classList.add('hidden');
+  }
+});
+
+// ── 마커 추가 ──
+function addMarker(record) {
+  const icon = L.divIcon({
+    html: `<div class="custom-pin">
+             <div class="pin-bubble">${record.mood}</div>
+             <div class="pin-tail"></div>
+           </div>`,
+    className: '',
+    iconSize: [36, 46],
+    iconAnchor: [18, 46],
+    popupAnchor: [0, -48]
+  });
+
+  const marker = L.marker([record.lat, record.lng], { icon }).addTo(map);
+
+  marker.bindPopup(`
+    <div class="popup-content">
+      <div class="popup-mood">${record.mood}</div>
+      <div class="popup-place">${record.place}</div>
+      <div class="popup-date">📅 ${record.date}</div>
+      ${record.memo ? `<div class="popup-memo">${record.memo}</div>` : ''}
+    </div>
+  `);
+
+  markers.push({ id: record.id, marker });
+}
+
+// ── 기존 마커 전체 렌더 ──
+function renderMarkers() {
+  markers.forEach(m => map.removeLayer(m.marker));
+  markers = [];
+  records.forEach(r => addMarker(r));
+  updateStats();
+}
+
+// ── 기록 목록 렌더 ──
+function renderList() {
+  const list = document.getElementById('record-list');
+  if (records.length === 0) {
+    list.innerHTML = `
+      <div class="empty-state">
+        <div class="emoji">🌍</div>
+        <p>아직 기록이 없어요<br>지도에서 📍 버튼을 눌러<br>첫 여행을 기록해보세요!</p>
+      </div>`;
+    return;
+  }
+
+  list.innerHTML = records.map(r => `
+    <div class="record-card" onclick="flyToRecord(${r.lat}, ${r.lng}, ${r.id})">
+      <div class="record-mood">${r.mood}</div>
+      <div class="record-body">
+        <div class="record-place">${r.place}</div>
+        <div class="record-date">📅 ${r.date}</div>
+        ${r.memo ? `<div class="record-memo">${r.memo}</div>` : ''}
+      </div>
+      <button class="record-delete" onclick="event.stopPropagation(); deleteRecord(${r.id})">🗑️</button>
+    </div>
+  `).join('');
+}
+
+// ── 기록으로 이동 ──
+function flyToRecord(lat, lng, id) {
+  document.getElementById('list-panel').classList.remove('open');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('nav-map').classList.add('active');
+
+  setTimeout(() => {
+    map.flyTo([lat, lng], 15, { duration: 1.2 });
+    const m = markers.find(m => m.id === id);
+    if (m) setTimeout(() => m.marker.openPopup(), 1300);
+  }, 300);
+}
+
+// ── 삭제 ──
+function deleteRecord(id) {
+  if (!confirm('이 기록을 삭제할까요?')) return;
+  records = records.filter(r => r.id !== id);
+  saveRecords();
+  renderMarkers();
+  renderList();
+  showToast('🗑️ 삭제했어요');
+}
+
+// ── 저장 ──
+function saveRecords() {
+  localStorage.setItem('kkakung_records', JSON.stringify(records));
+}
+
+// ── 통계 업데이트 ──
+function updateStats() {
+  document.getElementById('stat-count').textContent = records.length;
+  const days = new Set(records.map(r => r.date)).size;
+  document.getElementById('stat-days').textContent = days;
+}
+
+// ── 토스트 ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── 네비게이션 ──
+document.getElementById('nav-map').addEventListener('click', () => {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('nav-map').classList.add('active');
+  document.getElementById('list-panel').classList.remove('open');
+});
+
+document.getElementById('nav-list').addEventListener('click', () => {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('nav-list').classList.add('active');
+  renderList();
+  document.getElementById('list-panel').classList.add('open');
+});
+
+document.getElementById('nav-stats').addEventListener('click', () => {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('nav-stats').classList.add('active');
+  showStatsToast();
+});
+
+function showStatsToast() {
+  const total = records.length;
+  const days = new Set(records.map(r => r.date)).size;
+  showToast(`🌍 총 ${total}곳 방문 · ${days}일 여행`);
+}
+
+document.getElementById('close-list').addEventListener('click', () => {
+  document.getElementById('list-panel').classList.remove('open');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('nav-map').classList.add('active');
+});
+
+document.getElementById('locate-btn').addEventListener('click', locateMe);
+
+// ── 시작: DOM + Leaflet 완전히 로드된 후 실행 ──
+window.addEventListener('load', () => {
+  initMap();
+});
+</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</body>
+</html>
